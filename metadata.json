@@ -1,0 +1,6 @@
+{
+  "name": "PlumReel",
+  "description": "Curated creator video streaming, motion reels, and live studio showcases.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
