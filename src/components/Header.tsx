@@ -34,12 +34,13 @@ interface HeaderProps {
   onWatchLive: () => void;
   onResetHome: () => void;
   onScrollToCreators: () => void;
+  onOpenVideosPage?: (preset?: 'recent' | 'viewed' | '4k' | 'rated') => void;
   onOpenCreatorsDirectory?: (preset?: 'all' | 'verified' | 'collab') => void;
   onOpenMyProfile?: () => void;
   onSelectCreator?: (creatorName: string) => void;
   onSearchTag?: (tag: string) => void;
   uploadedCount: number;
-  activeRoute?: 'home' | 'video' | 'creator' | 'creators' | 'user' | 'tag' | 'category';
+  activeRoute?: 'home' | 'video' | 'videos' | 'creator' | 'creators' | 'user' | 'tag' | 'category';
 }
 
 const LANGUAGES = ['EN', 'ES', 'FR', 'DE', 'JA'] as const;
@@ -82,6 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
   onWatchLive,
   onResetHome,
   onScrollToCreators,
+  onOpenVideosPage,
   onOpenCreatorsDirectory,
   onOpenMyProfile,
   onSelectCreator,
@@ -430,19 +432,38 @@ export const Header: React.FC<HeaderProps> = ({
                 Home
               </button>
 
-              {/* Videos Dropdown */}
-              <div className="relative">
+              {/* Videos Link + Dropdown */}
+              <div className="relative flex items-center">
                 <button
                   type="button"
-                  onClick={() => setOpenMenu(openMenu === 'videos' ? null : 'videos')}
-                  aria-expanded={openMenu === 'videos'}
-                  className={`flex items-center gap-1 text-[15px] font-bold transition-colors cursor-pointer ${
-                    openMenu === 'videos' || filterMode !== 'all'
+                  onClick={() => {
+                    setOpenMenu(null);
+                    if (onOpenVideosPage) {
+                      onOpenVideosPage('recent');
+                    } else {
+                      onSelectCategory('All');
+                      onSelectFilterMode('all');
+                    }
+                  }}
+                  className={`text-[15px] font-bold transition-colors cursor-pointer pr-1 ${
+                    openMenu === 'videos' || activeRoute === 'videos' || filterMode !== 'all'
                       ? 'text-[var(--pb-accent)]'
                       : 'text-[var(--pb-text-primary)] hover:text-[var(--pb-accent)]'
                   }`}
                 >
-                  <span>Videos</span>
+                  Videos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenMenu(openMenu === 'videos' ? null : 'videos')}
+                  aria-expanded={openMenu === 'videos'}
+                  aria-label="Toggle videos menu"
+                  className={`p-0.5 rounded transition-colors cursor-pointer ${
+                    openMenu === 'videos' || activeRoute === 'videos' || filterMode !== 'all'
+                      ? 'text-[var(--pb-accent)]'
+                      : 'text-[var(--pb-text-primary)] hover:text-[var(--pb-accent)]'
+                  }`}
+                >
                   <ChevronDown
                     className={`w-3.5 h-3.5 transition-transform ${
                       openMenu === 'videos' ? 'rotate-180' : ''
@@ -452,18 +473,21 @@ export const Header: React.FC<HeaderProps> = ({
                 {openMenu === 'videos' && (
                   <div className="absolute left-0 top-full mt-2 w-48 py-1.5 rounded-[8px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] shadow-xl z-50">
                     {[
-                      { label: 'Most Recent', mode: 'all' as NavFilterMode },
-                      { label: 'Trending Now', mode: 'trending' as NavFilterMode },
-                      { label: '4K Ultra HD', mode: '4k' as NavFilterMode },
-                      { label: 'Live Sessions', mode: 'live' as NavFilterMode },
+                      { label: 'All Videos', preset: 'recent' as const, mode: 'all' as NavFilterMode },
+                      { label: 'Trending Now', preset: 'viewed' as const, mode: 'trending' as NavFilterMode },
+                      { label: '4K Ultra HD', preset: '4k' as const, mode: '4k' as NavFilterMode },
+                      { label: 'Live Sessions', preset: null, mode: 'live' as NavFilterMode },
                     ].map((opt) => (
                       <button
                         key={opt.label}
                         type="button"
                         onClick={() => {
                           setOpenMenu(null);
-                          onSelectCategory('All');
-                          onSelectFilterMode(opt.mode);
+                          if (opt.preset && onOpenVideosPage) {
+                            onOpenVideosPage(opt.preset);
+                          } else {
+                            onSelectCategory('Live Sessions');
+                          }
                         }}
                         className={`w-full text-left px-3.5 py-2 text-[13px] font-bold transition-colors cursor-pointer ${
                           filterMode === opt.mode
@@ -823,12 +847,16 @@ export const Header: React.FC<HeaderProps> = ({
                   },
                 },
                 {
-                  label: '4K Ultra HD',
-                  active: activeRoute === 'home' && filterMode === '4k',
+                  label: 'Videos',
+                  active: activeRoute === 'videos',
                   onClick: () => {
                     setMobileMenuOpen(false);
-                    onSelectCategory('All');
-                    onSelectFilterMode('4k');
+                    if (onOpenVideosPage) {
+                      onOpenVideosPage('recent');
+                    } else {
+                      onSelectCategory('All');
+                      onSelectFilterMode('all');
+                    }
                   },
                 },
                 {

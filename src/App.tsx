@@ -21,7 +21,7 @@ import { UserProfilePage } from './components/UserProfilePage';
 import { SelectedCommentUser } from './components/UserProfilePopup';
 import { UploadModal } from './components/UploadModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { TagPage } from './components/TagPage';
+import { TagPage, TagSortOption } from './components/TagPage';
 import { CreatorsPage, CreatorQuickFilter } from './components/CreatorsPage';
 
 const PAGE_SIZE = 10;
@@ -72,10 +72,19 @@ export default function App() {
     return null;
   });
   const [activeListingPage, setActiveListingPage] = useState<{
-    kind: 'tag' | 'category';
+    kind: 'tag' | 'category' | 'videos';
     value: string;
+    initialSort?: TagSortOption;
   } | null>(() => {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    if (hash === '#videos' || hash.startsWith('#videos/')) {
+      const sortSuffix = hash.slice('#videos/'.length) as TagSortOption;
+      const validSort: TagSortOption =
+        sortSuffix === 'viewed' || sortSuffix === '4k' || sortSuffix === 'rated'
+          ? sortSuffix
+          : 'recent';
+      return { kind: 'videos', value: 'Videos', initialSort: validSort };
+    }
     if (hash.startsWith('#tag/')) {
       const val = decodeURIComponent(hash.slice('#tag/'.length));
       return val ? { kind: 'tag', value: val } : null;
@@ -137,6 +146,17 @@ export default function App() {
         setActiveListingPage(null);
         setActiveCreatorsDirectory(null);
         setActiveMemberProfile(name ? { name } : null);
+      } else if (hash === '#videos' || hash.startsWith('#videos/')) {
+        const sortSuffix = hash.slice('#videos/'.length) as TagSortOption;
+        const validSort: TagSortOption =
+          sortSuffix === 'viewed' || sortSuffix === '4k' || sortSuffix === 'rated'
+            ? sortSuffix
+            : 'recent';
+        setWatchingVideo(null);
+        setActiveCreatorProfile(null);
+        setActiveMemberProfile(null);
+        setActiveCreatorsDirectory(null);
+        setActiveListingPage({ kind: 'videos', value: 'Videos', initialSort: validSort });
       } else if (hash.startsWith('#tag/')) {
         const tag = decodeURIComponent(hash.slice('#tag/'.length));
         setWatchingVideo(null);
@@ -304,6 +324,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openVideosPage = (preset: TagSortOption = 'recent') => {
+    setWatchingVideo(null);
+    setActiveCreatorProfile(null);
+    setActiveMemberProfile(null);
+    setActiveCreatorsDirectory(null);
+    setFilterMode('all');
+    setActiveCategory('All');
+    setActiveListingPage({ kind: 'videos', value: 'Videos', initialSort: preset });
+    const targetHash = preset === 'recent' ? '#videos' : `#videos/${preset}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const closeVideoPage = () => {
     setWatchingVideo(null);
     setActiveCreatorProfile(null);
@@ -315,6 +350,8 @@ export default function App() {
       window.location.hash.startsWith('#creator/') ||
       window.location.hash === '#creators' ||
       window.location.hash.startsWith('#creators/') ||
+      window.location.hash === '#videos' ||
+      window.location.hash.startsWith('#videos/') ||
       window.location.hash.startsWith('#user/') ||
       window.location.hash.startsWith('#tag/') ||
       window.location.hash.startsWith('#category/')
@@ -421,6 +458,7 @@ export default function App() {
         onWatchLive={handleWatchLive}
         onResetHome={handleResetHome}
         onScrollToCreators={() => openCreatorsDirectoryPage('all')}
+        onOpenVideosPage={openVideosPage}
         onOpenCreatorsDirectory={openCreatorsDirectoryPage}
         onOpenMyProfile={() => openMemberProfilePage('Studio Guest')}
         onSelectCreator={handleSelectCreator}
@@ -504,6 +542,7 @@ export default function App() {
           <TagPage
             activeTag={activeListingPage.value}
             listingKind={activeListingPage.kind}
+            initialSort={activeListingPage.initialSort}
             allVideos={allVideos}
             likedIds={likedIds}
             onBackHome={handleResetHome}

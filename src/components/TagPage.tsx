@@ -20,7 +20,8 @@ export type TagSortOption = 'recent' | 'viewed' | 'rated' | '4k';
 
 interface TagPageProps {
   activeTag: string;
-  listingKind?: 'tag' | 'category';
+  listingKind?: 'tag' | 'category' | 'videos';
+  initialSort?: TagSortOption;
   allVideos: VideoItem[];
   likedIds: Record<string, boolean>;
   onBackHome: () => void;
@@ -53,6 +54,7 @@ const DURATION_PRESETS = [
 export const TagPage: React.FC<TagPageProps> = ({
   activeTag,
   listingKind = 'tag',
+  initialSort = 'recent',
   allVideos,
   likedIds,
   onBackHome,
@@ -62,7 +64,7 @@ export const TagPage: React.FC<TagPageProps> = ({
   onSelectCreator,
   onToggleLike,
 }) => {
-  const [sortBy, setSortBy] = useState<TagSortOption>('recent');
+  const [sortBy, setSortBy] = useState<TagSortOption>(initialSort);
   const [minDuration, setMinDuration] = useState(0);
   const [maxDuration, setMaxDuration] = useState(MAX_DURATION);
   const [durationMenuOpen, setDurationMenuOpen] = useState(false);
@@ -78,8 +80,12 @@ export const TagPage: React.FC<TagPageProps> = ({
   const mobileDurationMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setSortBy(initialSort);
+  }, [initialSort, activeTag, listingKind]);
+
+  useEffect(() => {
     setCurrentPage(1);
-  }, [activeTag, sortBy, minDuration, maxDuration]);
+  }, [activeTag, listingKind, sortBy, minDuration, maxDuration]);
 
   useEffect(() => {
     const onOutsideClick = (e: MouseEvent) => {
@@ -205,7 +211,7 @@ export const TagPage: React.FC<TagPageProps> = ({
         if (activeTag.toLowerCase() !== 'all' && v.category.toLowerCase() !== activeTag.toLowerCase()) {
           return false;
         }
-      } else if (!videoMatchesTag(v, activeTag)) {
+      } else if (listingKind === 'tag' && !videoMatchesTag(v, activeTag)) {
         return false;
       }
       if (sortBy === '4k' && !v.is4K) return false;
@@ -229,7 +235,7 @@ export const TagPage: React.FC<TagPageProps> = ({
       return [...matched].sort((a, b) => Number(b.is4K) - Number(a.is4K) || b.views - a.views);
     }
     return matched;
-  }, [allVideos, activeTag, sortBy, minDuration, maxDuration]);
+  }, [allVideos, activeTag, listingKind, sortBy, minDuration, maxDuration]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedVideos.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -386,58 +392,62 @@ export const TagPage: React.FC<TagPageProps> = ({
           </div>
         </div>
 
-        {/* Horizontal Scrollable Tag / Category Pills (expands into wrapped cloud on Show More) */}
-        <div
-          className={
-            showAllTags
-              ? 'flex flex-wrap items-center justify-center gap-1.5'
-              : 'flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5'
-          }
-        >
-          {visibleMobileChips.map(({ tag, count, kind }) => {
-            const isSelected =
-              kind === listingKind && tag.toLowerCase() === activeTag.toLowerCase();
-            return (
-              <button
-                key={`${kind}-${tag}`}
-                type="button"
-                onClick={() => {
-                  if (kind === 'category' && onSelectCategoryPage) {
-                    onSelectCategoryPage(tag);
-                  } else {
-                    onSelectTag(tag);
-                  }
-                }}
-                className={`h-7 px-3 rounded-full text-[12px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[var(--pb-accent)] text-white font-bold'
-                    : 'bg-[var(--pb-surface)] hover:bg-[var(--pb-surface-hover)] text-[var(--pb-text-primary)] font-medium'
-                }`}
-              >
-                <span>{tag}</span>
-                <span
-                  className={`text-[11px] tabular-nums ${
-                    isSelected ? 'text-white/85' : 'text-[var(--pb-text-muted)]'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Outlined Show More / Show Less Pill */}
-        {totalMobileChipCount > INITIAL_VISIBLE_TAGS && (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setShowAllTags((prev) => !prev)}
-              className="h-7 px-4 rounded-full border border-[var(--pb-accent)] text-[12px] font-bold text-[var(--pb-accent)] hover:bg-[var(--pb-accent-tint)] transition-colors cursor-pointer"
+        {/* Horizontal Scrollable Tag / Category Pills (hidden on general Videos mode so mobile stays ultra-clean) */}
+        {listingKind !== 'videos' && (
+          <>
+            <div
+              className={
+                showAllTags
+                  ? 'flex flex-wrap items-center justify-center gap-1.5'
+                  : 'flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5'
+              }
             >
-              {showAllTags ? 'Show Less' : 'Show More'}
-            </button>
-          </div>
+              {visibleMobileChips.map(({ tag, count, kind }) => {
+                const isSelected =
+                  kind === listingKind && tag.toLowerCase() === activeTag.toLowerCase();
+                return (
+                  <button
+                    key={`${kind}-${tag}`}
+                    type="button"
+                    onClick={() => {
+                      if (kind === 'category' && onSelectCategoryPage) {
+                        onSelectCategoryPage(tag);
+                      } else {
+                        onSelectTag(tag);
+                      }
+                    }}
+                    className={`h-7 px-3 rounded-full text-[12px] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--pb-accent)] text-white font-bold'
+                        : 'bg-[var(--pb-surface)] hover:bg-[var(--pb-surface-hover)] text-[var(--pb-text-primary)] font-medium'
+                    }`}
+                  >
+                    <span>{tag}</span>
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        isSelected ? 'text-white/85' : 'text-[var(--pb-text-muted)]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Outlined Show More / Show Less Pill */}
+            {totalMobileChipCount > INITIAL_VISIBLE_TAGS && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllTags((prev) => !prev)}
+                  className="h-7 px-4 rounded-full border border-[var(--pb-accent)] text-[12px] font-bold text-[var(--pb-accent)] hover:bg-[var(--pb-accent-tint)] transition-colors cursor-pointer"
+                >
+                  {showAllTags ? 'Show Less' : 'Show More'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -724,8 +734,8 @@ export const TagPage: React.FC<TagPageProps> = ({
             </div>
           </div>
 
-          {/* 2. Categories Directory List (shown when viewing a Category page) */}
-          {listingKind === 'category' && (
+          {/* 2. Categories Directory List (shown on Category and general Videos pages) */}
+          {(listingKind === 'category' || listingKind === 'videos') && (
             <div className="border-t border-[var(--pb-border)] pt-5 space-y-2.5">
               <h2 className="text-[11px] font-bold uppercase tracking-widest text-[var(--pb-text-muted)] px-2">
                 Categories

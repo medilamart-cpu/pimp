@@ -2,7 +2,7 @@ import React from 'react';
 import { Home, Radio, Users, PlusCircle } from 'lucide-react';
 
 interface MobileBottomNavProps {
-  activeRoute: 'home' | 'video' | 'creator' | 'creators' | 'user' | 'tag' | 'category';
+  activeRoute: 'home' | 'video' | 'videos' | 'creator' | 'creators' | 'user' | 'tag' | 'category';
   isLiveActive?: boolean;
   onHome: () => void;
   onWatchLive: () => void;

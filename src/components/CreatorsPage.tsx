@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
+  BadgeCheck,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -55,9 +56,14 @@ export const CreatorsPage: React.FC<CreatorsPageProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [sortOpen, setSortOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
+  const [mobileSortOpen, setMobileSortOpen] = useState(false);
+  const [mobileCatOpen, setMobileCatOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const catMenuRef = useRef<HTMLDivElement>(null);
+  const mobileSortMenuRef = useRef<HTMLDivElement>(null);
+  const mobileCatMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setVerifiedOnly(initialFilter === 'verified');
@@ -78,11 +84,19 @@ export const CreatorsPage: React.FC<CreatorsPageProps> = ({
       if (catMenuRef.current && !catMenuRef.current.contains(target)) {
         setCatOpen(false);
       }
+      if (mobileSortMenuRef.current && !mobileSortMenuRef.current.contains(target)) {
+        setMobileSortOpen(false);
+      }
+      if (mobileCatMenuRef.current && !mobileCatMenuRef.current.contains(target)) {
+        setMobileCatOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSortOpen(false);
         setCatOpen(false);
+        setMobileSortOpen(false);
+        setMobileCatOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutsideClick);
@@ -169,7 +183,7 @@ export const CreatorsPage: React.FC<CreatorsPageProps> = ({
 
   return (
     <div className="w-full max-w-[1440px] mx-auto px-[7px] sm:px-6 lg:px-8 py-3 sm:py-7 space-y-5">
-      {/* Top Bar: Back button + Centered H1 */}
+      {/* Top Bar: Back button + Centered H1 + Mobile Search Toggle */}
       <div className="relative flex items-center justify-center min-h-[36px]">
         <button
           type="button"
@@ -181,13 +195,212 @@ export const CreatorsPage: React.FC<CreatorsPageProps> = ({
           <span className="sm:hidden">Home</span>
         </button>
 
-        <h1 className="font-display text-[26px] sm:text-[30px] leading-tight tracking-wide uppercase text-center text-[var(--pb-text-primary)]">
+        <h1 className="font-display text-[22px] sm:text-[30px] leading-tight tracking-wide uppercase text-center text-[var(--pb-text-primary)]">
           Creators
         </h1>
+
+        <button
+          type="button"
+          onClick={() => setMobileSearchOpen((prev) => !prev)}
+          aria-label="Toggle creator search"
+          aria-expanded={mobileSearchOpen}
+          className={`lg:hidden absolute right-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+            mobileSearchOpen || searchQuery.trim()
+              ? 'bg-[var(--pb-accent-tint)] text-[var(--pb-accent)]'
+              : 'text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)]'
+          }`}
+        >
+          <Search className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* Filter Bar with 1px bottom rule */}
-      <div className="border-b border-[var(--pb-border)] pb-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      {/* MOBILE COMPACT 3-ROW CENTERED FILTER BAR (< lg) */}
+      <div className="lg:hidden space-y-2.5 pb-2 border-b border-[var(--pb-border)]">
+        {/* Optional collapsible creator search */}
+        {(mobileSearchOpen || searchQuery.trim() !== '') && (
+          <form onSubmit={(e) => e.preventDefault()} className="relative flex items-center" role="search">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search creators..."
+              aria-label="Search creators"
+              className="w-full h-9 pl-3.5 pr-12 rounded-[30px] text-xs font-bold bg-[var(--pb-input-bg)] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] border border-[var(--pb-border)] focus:border-[var(--pb-accent)] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear creator search"
+                className="absolute right-7 w-5 h-5 rounded-full flex items-center justify-center text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <Search className="w-3.5 h-3.5 text-[var(--pb-text-muted)] absolute right-3 pointer-events-none" />
+          </form>
+        )}
+
+        {/* Row 2: ALL CREATORS | VERIFIED | COLLAB */}
+        <div className="flex items-center justify-center gap-5">
+          <button
+            type="button"
+            onClick={() => {
+              setVerifiedOnly(false);
+              setCollabOnly(false);
+            }}
+            aria-pressed={isAllActive}
+            className={`text-[12px] font-bold uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap py-0.5 ${
+              isAllActive
+                ? 'text-[var(--pb-accent)]'
+                : 'text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)]'
+            }`}
+          >
+            All creators
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVerifiedOnly((prev) => !prev)}
+            aria-pressed={verifiedOnly}
+            className={`inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap py-0.5 ${
+              verifiedOnly
+                ? 'text-[var(--pb-accent)]'
+                : 'text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)]'
+            }`}
+          >
+            <BadgeCheck
+              className={`w-4 h-4 shrink-0 ${
+                verifiedOnly ? 'text-[var(--pb-accent)]' : 'text-[var(--pb-text-muted)]'
+              }`}
+            />
+            <span>Verified</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCollabOnly((prev) => !prev)}
+            aria-pressed={collabOnly}
+            className={`inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide transition-colors cursor-pointer whitespace-nowrap py-0.5 ${
+              collabOnly
+                ? 'text-[var(--pb-accent)]'
+                : 'text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)]'
+            }`}
+          >
+            <Star
+              className={`w-3.5 h-3.5 shrink-0 ${
+                collabOnly
+                  ? 'text-[var(--pb-accent)] fill-[var(--pb-accent)]'
+                  : 'text-[var(--pb-text-muted)] fill-[var(--pb-text-muted)]'
+              }`}
+            />
+            <span>Collab</span>
+          </button>
+        </div>
+
+        {/* Row 3: MOST VIEWED ▾ | ALL CATEGORIES ▾ */}
+        <div className="flex items-center justify-center gap-6">
+          <div className="relative" ref={mobileSortMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSortOpen((prev) => !prev);
+                setMobileCatOpen(false);
+              }}
+              aria-expanded={mobileSortOpen}
+              className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide text-[var(--pb-accent)] cursor-pointer whitespace-nowrap py-0.5"
+            >
+              <span>{activeSortLabel}</span>
+              <span className="text-[10px] leading-none" aria-hidden="true">▼</span>
+            </button>
+
+            {mobileSortOpen && (
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-44 py-1.5 rounded-[10px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] shadow-xl z-40">
+                {SORT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setSortBy(opt.id);
+                      setMobileSortOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      sortBy === opt.id
+                        ? 'text-[var(--pb-accent)] bg-[var(--pb-accent-tint)]'
+                        : 'text-[var(--pb-text-primary)] hover:bg-[var(--pb-surface)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative" ref={mobileCatMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileCatOpen((prev) => !prev);
+                setMobileSortOpen(false);
+              }}
+              aria-expanded={mobileCatOpen}
+              className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide text-[var(--pb-accent)] cursor-pointer whitespace-nowrap py-0.5"
+            >
+              <span>
+                {selectedCategories.length > 0
+                  ? `Categories (${selectedCategories.length})`
+                  : 'All categories'}
+              </span>
+              <span className="text-[10px] leading-none" aria-hidden="true">▼</span>
+            </button>
+
+            {mobileCatOpen && (
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-56 p-2.5 rounded-[10px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] shadow-xl z-40 space-y-1">
+                <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-[var(--pb-border)]">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--pb-text-muted)]">
+                    Disciplines
+                  </span>
+                  {selectedCategories.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategories([])}
+                      className="text-[11px] font-bold text-[var(--pb-accent)] hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {CREATOR_CATEGORIES.map((cat) => {
+                  const checked = selectedCategories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => toggleCategory(cat)}
+                      className="w-full text-left px-2 py-1.5 rounded-md text-xs font-bold text-[var(--pb-text-primary)] hover:bg-[var(--pb-surface)] flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <span>{cat}</span>
+                      <span
+                        className={`w-4 h-4 rounded-[4px] flex items-center justify-center border ${
+                          checked
+                            ? 'bg-[var(--pb-accent)] border-[var(--pb-accent)] text-white'
+                            : 'border-[var(--pb-border-strong)] bg-transparent text-transparent'
+                        }`}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* DESKTOP FILTER BAR WITH 1PX BOTTOM RULE (lg+) */}
+      <div className="hidden lg:flex border-b border-[var(--pb-border)] pb-3.5 lg:flex-row lg:items-center lg:justify-between gap-2.5">
         {/* Left filter cluster */}
         <div className="flex flex-wrap items-center gap-2">
           {/* 190px Creator Search Pill */}
@@ -434,13 +647,13 @@ export const CreatorsPage: React.FC<CreatorsPageProps> = ({
                   )}
                 </button>
 
-                {/* Bold 13px line with muted rank prefix (#1) inside title line + truncated name */}
+                {/* Bold 13px line with accent rank prefix (#1) inside title line + truncated name */}
                 <button
                   type="button"
                   onClick={() => onSelectCreator(creator.name)}
                   className="pt-2 flex items-baseline text-left min-w-0 cursor-pointer group/title"
                 >
-                  <span className="text-[13px] font-bold tabular-nums text-[var(--pb-text-muted)] mr-1.5 shrink-0">
+                  <span className="text-[13px] font-bold tabular-nums text-[var(--pb-accent)] mr-1.5 shrink-0">
                     #{rank}
                   </span>
                   <span className="text-[13px] font-bold text-[var(--pb-text-primary)] group-hover/title:text-[var(--pb-accent)] transition-colors truncate">

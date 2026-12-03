@@ -38,7 +38,14 @@ interface CommentSectionProps {
 type ActiveTab = 'comments' | 'reviews';
 type SortOption = 'new' | 'top' | 'oldest';
 
-const QUICK_EMOJIS = ['🎬', '🔥', '👏', '✨', '🎧', '💜', '🎥', '⚡'];
+const MAX_COMMENT_CHARS = 400;
+
+const QUICK_EMOJIS = [
+  '😀', '😃', '😄', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘',
+  '😋', '😜', '🤪', '🤗', '🤔', '🤫', '😏', '😌', '😴', '😎', '😮', '🙄',
+  '🥳', '🤓', '🤯', '👍', '👎', '🫶', '🫰', '👋', '👏', '🙌', '❤️', '💜',
+  '🔥', '💯', '⭐', '🌟', '✨', '🎬', '🎥', '🎞️', '📽️', '🎧', '🎨', '⚡',
+];
 
 const BADGE_META: Record<
   CommentBadgeKind,
@@ -197,8 +204,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
   // Comments state
   const [comments, setComments] = useState<VideoComment[]>(() => getDefaultCommentsForVideo(video));
   const [commentVotes, setCommentVotes] = useState<Record<string, 'up' | 'down' | null>>({});
-  const [composerOpen, setComposerOpen] = useState(true);
   const [commentBody, setCommentBody] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Reply / Edit / Kebab state
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -304,7 +312,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
     e.preventDefault();
     const trimmed = commentBody.trim();
     if (!trimmed) return;
-    const authorName = studioUser || 'Studio Guest';
+    const typedName = guestName.trim();
+    const authorName = typedName || studioUser || 'Studio Guest';
+    if (typedName && typedName !== studioUser) {
+      setStudioUser(typedName);
+    }
 
     const newComment: VideoComment = {
       id: `comment-${Date.now()}`,
@@ -312,8 +324,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
       initials: getInitials(authorName),
       color: '#f261b8',
       avatarShape: 'squircle',
-      badges: studioUser ? ['supporter', '4k'] : ['supporter'],
-      reputation: studioUser ? 'Member' : undefined,
+      badges: typedName || studioUser ? ['supporter', '4k'] : ['supporter'],
+      reputation: typedName || studioUser ? 'Member' : undefined,
       time: 'Just now',
       timestampMs: Date.now(),
       isOwn: true,
@@ -325,6 +337,23 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
     setComments((prev) => [newComment, ...prev]);
     setCommentBody('');
     triggerToast('Comment posted');
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const textarea = commentTextareaRef.current;
+    setCommentBody((prev) => {
+      if (prev.length + emoji.length > MAX_COMMENT_CHARS) return prev;
+      if (!textarea) return `${prev}${emoji}`;
+      const start = textarea.selectionStart ?? prev.length;
+      const end = textarea.selectionEnd ?? prev.length;
+      const next = `${prev.slice(0, start)}${emoji}${prev.slice(end)}`;
+      window.requestAnimationFrame(() => {
+        textarea.focus();
+        const nextPos = start + emoji.length;
+        textarea.setSelectionRange(nextPos, nextPos);
+      });
+      return next;
+    });
   };
 
   const handleOpenReply = (comment: VideoComment, depth: number) => {
@@ -809,21 +838,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
 
       {/* 2. Section Header Row */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded-[4px] bg-[var(--pb-surface)] border border-[var(--pb-border)] inline-flex items-center justify-center shrink-0">
-            {activeTab === 'comments' ? (
-              <MessageSquare className="w-3.5 h-3.5 text-[var(--pb-accent)]" />
-            ) : (
-              <Star className="w-3.5 h-3.5 text-[var(--pb-accent)] fill-current" />
-            )}
+        <h2 className="font-display text-2xl sm:text-[26px] tracking-wide text-[var(--pb-text-primary)] flex items-baseline gap-1.5">
+          <span>{activeTab === 'comments' ? 'Comments' : 'Reviews'}</span>
+          <span className="tabular-nums">
+            ({activeTab === 'comments' ? totalComments : reviews.length})
           </span>
-          <h2 className="font-display text-xl tracking-wide text-[var(--pb-text-primary)] flex items-baseline gap-1.5">
-            <span>{activeTab === 'comments' ? 'Comments' : 'Reviews'}</span>
-            <span className="font-sans text-sm font-medium text-[var(--pb-text-muted)] tabular-nums">
-              ({activeTab === 'comments' ? totalComments : reviews.length})
-            </span>
-          </h2>
-        </div>
+        </h2>
 
         {activeTab === 'reviews' && (
           <div className="flex items-center gap-2 text-xs tabular-nums">
@@ -833,85 +853,117 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
         )}
       </div>
 
-      {/* 3. Sign-In Notice Card (6px radius) */}
-      <div className="rounded-[6px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] px-3.5 py-2.5">
-        {loginPromptOpen ? (
-          <form
-            onSubmit={handleLoginSubmit}
-            className="flex flex-col sm:flex-row sm:items-center gap-2"
-          >
+      {/* 3. Comments Rounded Composer + Emoji Tray + Rounded Name Pill */}
+      {activeTab === 'comments' ? (
+        <form onSubmit={handlePostComment} className="space-y-3">
+          <div className="rounded-[22px] sm:rounded-[24px] border-2 border-[var(--pb-border-strong)] focus-within:border-[var(--pb-accent)] bg-[var(--pb-bg-elevated)] overflow-hidden transition-colors">
+            <div className="relative px-4 sm:px-5 pt-3.5 pb-2 flex items-start gap-3">
+              <textarea
+                ref={commentTextareaRef}
+                rows={2}
+                maxLength={MAX_COMMENT_CHARS}
+                value={commentBody}
+                onChange={(e) => setCommentBody(e.target.value)}
+                placeholder="Add a comment..."
+                aria-label="Add a comment"
+                className="w-full bg-transparent text-sm sm:text-[15px] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] focus:outline-none resize-none leading-relaxed"
+              />
+              <span
+                className={`text-xs sm:text-sm font-medium tabular-nums shrink-0 pt-0.5 ${
+                  MAX_COMMENT_CHARS - commentBody.length <= 25
+                    ? 'text-[var(--pb-accent)] font-bold'
+                    : 'text-[var(--pb-text-muted)]'
+                }`}
+              >
+                {MAX_COMMENT_CHARS - commentBody.length}
+              </span>
+            </div>
+
+            <div className="px-3.5 sm:px-4 py-2.5 bg-[var(--pb-surface)]/80 border-t border-[var(--pb-border)] flex flex-wrap items-center gap-1 sm:gap-1.5">
+              {QUICK_EMOJIS.map((emoji, idx) => (
+                <button
+                  key={`${emoji}-${idx}`}
+                  type="button"
+                  onClick={() => handleInsertEmoji(emoji)}
+                  aria-label={`Insert ${emoji}`}
+                  className="w-7 h-7 sm:w-[30px] sm:h-[30px] rounded-md hover:bg-[var(--pb-surface-hover)] flex items-center justify-center text-[17px] leading-none transition-transform hover:scale-110 active:scale-95 cursor-pointer"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <input
               type="text"
               maxLength={32}
-              value={loginInput}
-              onChange={(e) => setLoginInput(e.target.value)}
-              placeholder="Choose studio display name..."
-              aria-label="Studio display name"
-              className="flex-1 h-9 px-3 rounded-[6px] text-xs bg-[var(--pb-input-bg)] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] border border-[var(--pb-border)] focus:border-[var(--pb-accent)] focus:outline-none"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder={studioUser ? `Name (${studioUser})` : 'Name'}
+              aria-label="Your display name"
+              className="flex-1 h-11 px-5 rounded-full text-sm bg-[var(--pb-bg-elevated)] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] border-2 border-[var(--pb-border-strong)] focus:border-[var(--pb-accent)] focus:outline-none transition-colors"
             />
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                disabled={!loginInput.trim()}
-                className="h-9 px-3.5 rounded-[6px] bg-[var(--pb-accent)] hover:bg-[var(--pb-accent-hover)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
-              >
-                Continue
-              </button>
-              <button
-                type="button"
-                onClick={() => setLoginPromptOpen(false)}
-                className="h-9 px-3 rounded-[6px] bg-[var(--pb-surface)] text-[var(--pb-text-primary)] text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : studioUser ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[var(--pb-text-tertiary)]">
-              Signed in as <strong className="text-[var(--pb-text-primary)]">{studioUser}</strong> — you can edit or delete your comments.
-            </span>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginInput(studioUser);
-                  setLoginPromptOpen(true);
-                }}
-                className="underline font-bold text-[var(--pb-text-primary)] hover:text-[var(--pb-accent)] cursor-pointer"
-              >
-                Switch handle
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioUser(null)}
-                className="underline text-[var(--pb-text-muted)] hover:text-[var(--pb-text-primary)] cursor-pointer"
-              >
-                Log out
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={!commentBody.trim()}
+              className="h-11 px-6 rounded-full bg-[var(--pb-accent)] hover:bg-[var(--pb-accent-hover)] disabled:opacity-45 text-white text-sm font-bold transition-colors shrink-0 cursor-pointer"
+            >
+              Post Comment
+            </button>
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <p className="text-[var(--pb-text-muted)]">
-              <button
-                type="button"
-                onClick={() => setLoginPromptOpen(true)}
-                className="underline font-bold text-[var(--pb-text-primary)] hover:text-[var(--pb-accent)] transition-colors cursor-pointer mr-1.5"
-              >
-                Log in
-              </button>
-              to post under your studio handle, or join the thread below as Studio Guest.
-            </p>
-            {activeTab === 'comments' ? (
-              <button
-                type="button"
-                onClick={() => setComposerOpen((o) => !o)}
-                className="text-xs font-bold text-[var(--pb-accent)] hover:text-[var(--pb-accent-hover)] cursor-pointer"
-              >
-                {composerOpen ? 'Hide composer' : 'Write a comment'}
-              </button>
-            ) : (
+        </form>
+      ) : (
+        <div className="rounded-[6px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] px-3.5 py-2.5">
+          {loginPromptOpen ? (
+            <form
+              onSubmit={handleLoginSubmit}
+              className="flex flex-col sm:flex-row sm:items-center gap-2"
+            >
+              <input
+                type="text"
+                maxLength={32}
+                value={loginInput}
+                onChange={(e) => setLoginInput(e.target.value)}
+                placeholder="Choose studio display name..."
+                aria-label="Studio display name"
+                className="flex-1 h-9 px-3 rounded-[6px] text-xs bg-[var(--pb-input-bg)] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] border border-[var(--pb-border)] focus:border-[var(--pb-accent)] focus:outline-none"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={!loginInput.trim()}
+                  className="h-9 px-3.5 rounded-[6px] bg-[var(--pb-accent)] hover:bg-[var(--pb-accent-hover)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                >
+                  Continue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLoginPromptOpen(false)}
+                  className="h-9 px-3 rounded-[6px] bg-[var(--pb-surface)] text-[var(--pb-text-primary)] text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              {studioUser ? (
+                <span className="text-[var(--pb-text-tertiary)]">
+                  Signed in as <strong className="text-[var(--pb-text-primary)]">{studioUser}</strong>
+                </span>
+              ) : (
+                <p className="text-[var(--pb-text-muted)]">
+                  <button
+                    type="button"
+                    onClick={() => setLoginPromptOpen(true)}
+                    className="underline font-bold text-[var(--pb-text-primary)] hover:text-[var(--pb-accent)] transition-colors cursor-pointer mr-1.5"
+                  >
+                    Log in
+                  </button>
+                  to sign your review, or publish as Studio Guest.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setReviewFormOpen((o) => !o)}
@@ -919,58 +971,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
               >
                 {reviewFormOpen ? 'Cancel review' : 'Write a review'}
               </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Interactive Composer */}
-      {activeTab === 'comments' && composerOpen && (
-        <form
-          onSubmit={handlePostComment}
-          className="p-3.5 rounded-[8px] bg-[var(--pb-bg-elevated)] border border-[var(--pb-border)] space-y-2.5"
-        >
-          <textarea
-            rows={2}
-            maxLength={500}
-            value={commentBody}
-            onChange={(e) => setCommentBody(e.target.value)}
-            placeholder={`Add a comment as ${studioUser || 'Studio Guest'}...`}
-            aria-label="Add a comment"
-            className="w-full p-2.5 rounded-[6px] text-sm bg-[var(--pb-input-bg)] text-[var(--pb-text-primary)] placeholder:text-[var(--pb-text-muted)] border border-[var(--pb-border)] focus:border-[var(--pb-accent)] focus:outline-none resize-y"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1">
-              {QUICK_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  onClick={() =>
-                    setCommentBody((b) => (b.length + 2 <= 500 ? `${b}${emoji}` : b))
-                  }
-                  className="w-8 h-8 rounded-[6px] bg-[var(--pb-surface)] hover:bg-[var(--pb-surface-hover)] flex items-center justify-center text-sm transition-colors cursor-pointer"
-                  aria-label={`Insert ${emoji}`}
-                >
-                  {emoji}
-                </button>
-              ))}
             </div>
-
-            <div className="flex items-center gap-3 ml-auto">
-              <span className="text-xs text-[var(--pb-text-muted)] tabular-nums">
-                {commentBody.length} / 500
-              </span>
-              <button
-                type="submit"
-                disabled={!commentBody.trim()}
-                className="h-9 px-4 rounded-[6px] bg-[var(--pb-accent)] hover:bg-[var(--pb-accent-hover)] disabled:opacity-45 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
-              >
-                Comment
-              </button>
-            </div>
-          </div>
-        </form>
+          )}
+        </div>
       )}
 
       {activeTab === 'reviews' && reviewFormOpen && (
